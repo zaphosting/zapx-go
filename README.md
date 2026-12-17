@@ -144,7 +144,7 @@ The CI fails when `api/api.gen.go` does not match the committed spec.
 
 ## Help
 
-Report bugs in this library as a GitHub issue. Questions about your account, orders or servers go to the ZAP-Hosting support in your dashboard; never post API tokens in an issue.
+GitHub issues are disabled for this repository. For bugs, questions and feature requests, contact the ZAP-Hosting support: https://zap-hosting.com/support (after login). Never share API tokens. Security vulnerabilities can be reported privately via "Report a vulnerability" in the Security tab of this repository.
 
 ## License
 
