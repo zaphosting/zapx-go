@@ -3,6 +3,7 @@ package zapx
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -320,5 +321,63 @@ func TestRequestImmediateStartIsOnlySentWhenSet(t *testing.T) {
 		if set && err != nil || !set && !IsErrorCode(err, ErrorCodeImmediateStartRequired) {
 			t.Fatalf("set=%v: %v", set, err)
 		}
+	}
+}
+
+func TestSSHKeyWaitUntilApplied(t *testing.T) {
+	var polls atomic.Int32
+	states := map[string][]any{
+		"k1":   {"pending", "pending", "applied"},
+		"k2":   {"pending", "applied"},
+		"bad":  {"pending", "failed"},
+		"old":  {nil},
+		"stay": {"pending"},
+	}
+	vsStatus := "running"
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/ssh-keys") {
+			writeJSON(w, 200, ok(map[string]any{"vserver": map[string]any{"id": "vs", "status": vsStatus}}))
+			return
+		}
+		n := int(polls.Add(1)) - 1
+		var list []any
+		for _, id := range []string{"k1", "k2", "bad", "old", "stay"} {
+			st := states[id]
+			a := map[string]any{"assignmentId": "a-" + id, "sshKeyId": id, "deployState": st[min(n, len(st)-1)], "deployErrorKind": nil, "deployedAt": nil}
+			if a["deployState"] == "failed" {
+				a["deployErrorKind"] = "guest_unreachable"
+			}
+			list = append(list, a)
+		}
+		writeJSON(w, 200, ok(map[string]any{"sshKeys": list}))
+	})
+	wait := func(ids ...string) ([]SSHKeyAssignment, error) {
+		polls.Store(0)
+		return c.SSHKeys.WaitUntilApplied(context.Background(), "vs", ids...)
+	}
+
+	keys, err := wait("k1", "k2")
+	if err != nil || len(keys) != 2 || keys[0].DeployState != SSHKeyApplied || polls.Load() != 3 {
+		t.Fatalf("applied: %v %+v polls=%d", err, keys, polls.Load())
+	}
+	if _, err = wait("old"); err != nil || polls.Load() != 1 {
+		t.Fatalf("an unknown state must not be waited for: %v polls=%d", err, polls.Load())
+	}
+	_, err = wait("k1", "bad")
+	var de *SSHKeyDeployError
+	if !errors.As(err, &de) || de.Assignment.SSHKeyID != "bad" || de.Assignment.DeployErrorKind != SSHKeyErrorGuestUnreachable || polls.Load() != 3 {
+		t.Fatalf("failed key: %v polls=%d", err, polls.Load())
+	}
+	if _, err = wait("nope"); err == nil || !strings.Contains(err.Error(), "not assigned") {
+		t.Fatalf("missing key: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if _, err = c.SSHKeys.WaitUntilApplied(ctx, "vs", "stay"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("deadline: %v", err)
+	}
+	vsStatus = "stopped"
+	if _, err = wait("stay"); !errors.Is(err, ErrSSHKeyServerStopped) {
+		t.Fatalf("stopped: %v", err)
 	}
 }

@@ -120,7 +120,7 @@ resp, err := raw.GetVserversByIdTrafficWithResponse(ctx, id, nil)
 | Operations | `Jobs.Get`, `Jobs.Wait` |
 | vServers | `List`, `Get`, `GetByIDOrName`, `Config`, `Rename`, `Start`, `Stop`, `Restart`, `Reinstall`, `EnableRescue`, `DisableRescue`, `Billing`, `Cancel`, `RevokeCancellation`, `WaitForStatus`, `WaitUntilSettled`, `WaitUntilReady`, `CreateFromOrder` |
 | Snapshots | `List`, `ListWithSlots`, `Create`, `Rollback`, `Delete` |
-| SSH keys | `List`, `Get`, `Create`, `Update`, `Delete`, `ListAssigned`, `Assign`, `Unassign` |
+| SSH keys | `List`, `Get`, `Create`, `Update`, `Delete`, `ListAssigned`, `Assign`, `Unassign`, `WaitUntilApplied` (until an assigned key is on the server) |
 | Firewall | `Get`, `SetOptions`, `AddRule`, `UpdateRule`, `DeleteRule`, `MoveRule`, IP sets |
 
 Notes from the API:

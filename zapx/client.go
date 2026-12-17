@@ -19,7 +19,7 @@ const (
 	DefaultEndpoint = "https://zap-hosting.com"
 
 	// Version is the version of this library, sent in the User-Agent header.
-	Version = "1.0.0"
+	Version = "1.1.0"
 )
 
 // Client talks to the ZapX customer API. Create it with NewClient.
